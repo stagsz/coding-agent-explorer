@@ -1,0 +1,15 @@
+{
+  "name": "coding-agent-explorer",
+  "version": "1.0.0",
+  "description": "Real-time AI Agent Proxy — intercepts and visualizes Claude Code ↔ LLM traffic",
+  "main": "proxy-server.js",
+  "scripts": {
+    "start": "node proxy-server.js",
+    "dev": "node --watch proxy-server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.0",
+    "ws": "^8.18.0"
+  }
+}

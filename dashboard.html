@@ -1,0 +1,1494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Coding Agent Explorer</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* ============================================
+   RESET & BASE
+   ============================================ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg-root: #08090d;
+  --bg-surface: #0d0f15;
+  --bg-elevated: #111520;
+  --bg-card: #151923;
+  --border-subtle: #1a1f2e;
+  --border-muted: #232a3b;
+  --text-primary: #e2e8f0;
+  --text-secondary: #94a3b8;
+  --text-muted: #475569;
+  --text-dim: #334155;
+  --accent-cyan: #22d3ee;
+  --accent-blue: #60a5fa;
+  --accent-green: #22c55e;
+  --accent-yellow: #eab308;
+  --accent-red: #ef4444;
+  --accent-purple: #a78bfa;
+  --accent-pink: #f0abfc;
+  --accent-orange: #f59e0b;
+  --font-mono: 'IBM Plex Mono', 'Fira Code', 'SF Mono', monospace;
+  --font-sans: 'Inter', -apple-system, system-ui, sans-serif;
+  --radius: 8px;
+  --radius-sm: 5px;
+}
+
+html, body {
+  height: 100%;
+  background: var(--bg-root);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  overflow: hidden;
+}
+
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #1e2533; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #2a3142; }
+
+/* ============================================
+   LAYOUT
+   ============================================ */
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+/* ============================================
+   HEADER — matches the screenshot architecture
+   ============================================ */
+.header {
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.header-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 24px;
+}
+
+.header-brand {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.header-logo {
+  width: 42px;
+  height: 42px;
+  background: linear-gradient(135deg, #111520, #1a2030);
+  border: 1px solid var(--border-muted);
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  position: relative;
+}
+.header-logo::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, var(--accent-cyan)30, transparent 60%);
+  z-index: -1;
+}
+
+.header-title {
+  font-family: var(--font-sans);
+  font-weight: 800;
+  font-size: 17px;
+  letter-spacing: -0.03em;
+  color: var(--accent-cyan);
+}
+.header-subtitle {
+  font-size: 11px;
+  color: var(--text-muted);
+  letter-spacing: 0.04em;
+  margin-top: 2px;
+}
+
+/* Architecture diagram strip */
+.header-arch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  padding: 10px 24px 14px;
+}
+.arch-node {
+  background: var(--bg-card);
+  border: 1px solid var(--border-muted);
+  border-radius: var(--radius);
+  padding: 6px 16px;
+  font-size: 11px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.arch-node.agent { color: var(--accent-blue); }
+.arch-node.proxy { 
+  color: var(--accent-cyan); 
+  border-color: var(--accent-cyan)40;
+  background: linear-gradient(135deg, #0d1a20, #111520);
+}
+.arch-node.llm { color: var(--accent-purple); }
+.arch-arrow {
+  width: 50px;
+  height: 2px;
+  position: relative;
+  margin: 0 2px;
+}
+.arch-arrow .line-fwd {
+  position: absolute;
+  top: -2px;
+  left: 0;
+  right: 10px;
+  height: 2px;
+  background: var(--accent-blue);
+  opacity: 0.5;
+}
+.arch-arrow .line-fwd::after {
+  content: '›';
+  position: absolute;
+  right: -10px;
+  top: -8px;
+  font-size: 16px;
+  color: var(--accent-blue);
+  opacity: 0.7;
+}
+.arch-arrow .line-rev {
+  position: absolute;
+  top: 4px;
+  left: 10px;
+  right: 0;
+  height: 2px;
+  background: var(--accent-purple);
+  opacity: 0.35;
+}
+.arch-arrow .line-rev::before {
+  content: '‹';
+  position: absolute;
+  left: -10px;
+  top: -8px;
+  font-size: 16px;
+  color: var(--accent-purple);
+  opacity: 0.5;
+}
+
+/* Connection status + controls */
+.header-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.conn-status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  color: var(--text-muted);
+  padding: 5px 12px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+.conn-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-dim);
+  transition: all 0.3s;
+}
+.conn-dot.connected {
+  background: var(--accent-green);
+  box-shadow: 0 0 8px var(--accent-green)80;
+  animation: pulse 2s infinite;
+}
+.conn-dot.demo { background: var(--accent-yellow); box-shadow: 0 0 6px var(--accent-yellow)60; }
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+.btn {
+  padding: 5px 14px;
+  font-size: 11px;
+  font-weight: 600;
+  font-family: var(--font-mono);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  border: 1px solid var(--border-muted);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  transition: all 0.15s;
+}
+.btn:hover { background: var(--bg-card); color: var(--text-primary); }
+.btn.active { border-color: var(--accent-cyan)40; color: var(--accent-cyan); }
+.btn.danger { color: var(--accent-red); }
+.btn.danger:hover { background: var(--accent-red)15; border-color: var(--accent-red)40; }
+
+/* ============================================
+   TAB BAR — HTTP Inspector / Conversation View
+   ============================================ */
+.tab-bar {
+  display: flex;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 0 24px;
+  gap: 0;
+  flex-shrink: 0;
+}
+.tab {
+  padding: 12px 24px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  user-select: none;
+}
+.tab:hover { color: var(--text-secondary); }
+.tab.active {
+  color: var(--text-primary);
+  border-bottom-color: var(--accent-cyan);
+}
+.tab-icon { font-size: 14px; }
+
+/* ============================================
+   STATS BAR
+   ============================================ */
+.stats-bar {
+  display: flex;
+  gap: 28px;
+  padding: 10px 24px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  font-size: 11px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+.stat-val { font-weight: 700; margin-left: 4px; }
+.stat-val.blue { color: var(--accent-blue); }
+.stat-val.green { color: var(--accent-green); }
+.stat-val.yellow { color: var(--accent-yellow); }
+.stat-val.red { color: var(--accent-red); }
+.stat-val.cyan { color: var(--accent-cyan); }
+.stat-val.white { color: var(--text-primary); }
+
+/* ============================================
+   FILTER BAR
+   ============================================ */
+.filter-bar {
+  display: flex;
+  gap: 10px;
+  padding: 10px 24px;
+  border-bottom: 1px solid var(--border-subtle);
+  align-items: center;
+  flex-shrink: 0;
+}
+.filter-input {
+  flex: 1;
+  max-width: 320px;
+  padding: 7px 12px;
+  font-size: 12px;
+  font-family: var(--font-mono);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  outline: none;
+  transition: border-color 0.2s;
+}
+.filter-input:focus { border-color: var(--accent-cyan)50; }
+.filter-input::placeholder { color: var(--text-dim); }
+
+.filter-select {
+  padding: 7px 12px;
+  font-size: 12px;
+  font-family: var(--font-mono);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.filter-select option { background: var(--bg-elevated); }
+
+/* ============================================
+   CONTENT AREA
+   ============================================ */
+.content {
+  flex: 1;
+  overflow: hidden;
+  position: relative;
+}
+
+/* ============================================
+   HTTP INSPECTOR TABLE
+   ============================================ */
+.inspector-scroll {
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: auto;
+}
+
+.inspector-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.inspector-table thead {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--bg-surface);
+}
+.inspector-table th {
+  padding: 10px 12px;
+  text-align: left;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  border-bottom: 1px solid var(--border-subtle);
+  white-space: nowrap;
+  user-select: none;
+}
+.inspector-table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid #0f121a;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.inspector-table tbody tr {
+  cursor: pointer;
+  transition: background 0.1s;
+}
+.inspector-table tbody tr:hover { background: var(--bg-elevated)80; }
+.inspector-table tbody tr.expanded { background: var(--bg-elevated); }
+.inspector-table tbody tr.pending { opacity: 0.6; }
+.inspector-table tbody tr.error td { background: #ef444408; }
+
+/* Row expand arrow */
+.expand-arrow {
+  color: var(--text-dim);
+  font-size: 10px;
+  transition: transform 0.15s;
+  display: inline-block;
+  width: 16px;
+}
+.expand-arrow.open { transform: rotate(90deg); }
+
+/* Badges */
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  font-family: var(--font-mono);
+  letter-spacing: 0.02em;
+}
+.badge-status { font-weight: 700; font-size: 12px; }
+.badge-status.s200 { color: var(--accent-green); background: #22c55e15; }
+.badge-status.s429 { color: var(--accent-yellow); background: #eab30815; }
+.badge-status.s500 { color: var(--accent-red); background: #ef444415; }
+.badge-status.pending { color: var(--accent-cyan); background: #22d3ee12; }
+
+.badge-model { color: var(--accent-yellow); font-size: 10.5px; }
+.badge-agent { font-size: 10.5px; }
+.badge-tool { color: var(--accent-pink); background: #f0abfc10; font-size: 10.5px; }
+
+.latency { font-variant-numeric: tabular-nums; font-size: 11px; }
+.latency.fast { color: var(--text-muted); }
+.latency.medium { color: var(--accent-yellow); }
+.latency.slow { color: var(--accent-red); }
+
+.tokens { font-variant-numeric: tabular-nums; font-size: 11px; }
+.tokens .inp { color: var(--accent-blue); }
+.tokens .out { color: var(--accent-green); }
+.tokens .sep { color: var(--text-dim); margin: 0 2px; }
+.tokens .cache { color: var(--accent-purple); font-size: 10px; }
+
+.streaming-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  color: var(--accent-cyan);
+}
+.streaming-indicator .dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent-cyan);
+  animation: pulse 1s infinite;
+}
+
+/* ============================================
+   EXPANDED ROW DETAIL
+   ============================================ */
+.detail-row td {
+  padding: 0 !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
+  background: var(--bg-elevated);
+}
+.detail-panel {
+  padding: 16px 24px 20px;
+}
+.detail-tabs {
+  display: flex;
+  gap: 0;
+  margin-bottom: 14px;
+}
+.detail-tab {
+  padding: 6px 18px;
+  font-size: 11px;
+  font-weight: 400;
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  transition: all 0.15s;
+}
+.detail-tab:first-child { border-radius: 6px 0 0 6px; }
+.detail-tab:last-child { border-radius: 0 6px 6px 0; }
+.detail-tab.active {
+  font-weight: 700;
+  color: var(--text-primary);
+  background: var(--bg-card);
+  border-color: var(--border-muted);
+}
+
+.json-block {
+  background: var(--bg-root);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 14px 18px;
+  font-size: 11.5px;
+  line-height: 1.65;
+  color: var(--text-secondary);
+  overflow: auto;
+  max-height: 400px;
+  font-family: var(--font-mono);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.meta-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+.meta-card {
+  background: var(--bg-root);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 14px;
+  font-size: 12px;
+}
+.meta-card-label {
+  color: var(--text-muted);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+.meta-card-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 2px 0;
+  color: var(--text-muted);
+}
+.meta-card-row .val { color: var(--text-primary); font-weight: 500; }
+.meta-card-row .val.blue { color: var(--accent-blue); }
+.meta-card-row .val.green { color: var(--accent-green); }
+.meta-card-row .val.purple { color: var(--accent-purple); }
+.meta-card-row .val.cyan { color: var(--accent-cyan); }
+.meta-card-row .val.yellow { color: var(--accent-yellow); }
+.meta-card-row .val.red { color: var(--accent-red); }
+
+/* SSE events timeline */
+.sse-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 400px;
+  overflow-y: auto;
+}
+.sse-event {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 11px;
+  padding: 5px 10px;
+  border-radius: 4px;
+  background: var(--bg-root);
+  border: 1px solid transparent;
+}
+.sse-event:hover { border-color: var(--border-subtle); }
+.sse-event-type {
+  color: var(--accent-cyan);
+  font-weight: 600;
+  min-width: 160px;
+  flex-shrink: 0;
+}
+.sse-event-time {
+  color: var(--text-dim);
+  font-size: 10px;
+  min-width: 60px;
+  text-align: right;
+  flex-shrink: 0;
+}
+.sse-event-data {
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 500px;
+}
+
+/* Tool use blocks */
+.tool-use-block {
+  background: var(--bg-root);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 12px 16px;
+  margin-bottom: 8px;
+}
+.tool-use-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.tool-use-name {
+  color: var(--accent-pink);
+  font-weight: 700;
+  font-size: 12px;
+}
+.tool-use-id {
+  color: var(--text-dim);
+  font-size: 10px;
+}
+
+/* ============================================
+   CONVERSATION VIEW
+   ============================================ */
+.conversation-scroll {
+  height: 100%;
+  overflow-y: auto;
+  padding: 20px 24px;
+}
+
+.conv-entry {
+  margin-bottom: 20px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--bg-surface);
+}
+
+.conv-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 11px;
+  cursor: pointer;
+}
+.conv-header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.conv-header-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  color: var(--text-muted);
+}
+
+.conv-id {
+  color: var(--text-dim);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.conv-model {
+  color: var(--accent-yellow);
+  font-weight: 600;
+  font-size: 10.5px;
+}
+
+.conv-body { padding: 0; }
+
+.conv-message {
+  padding: 12px 16px;
+  border-bottom: 1px solid #0f121a;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.conv-message:last-child { border-bottom: none; }
+
+.conv-role {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  margin-bottom: 6px;
+}
+.conv-role.system { color: var(--accent-purple); }
+.conv-role.user { color: var(--accent-blue); }
+.conv-role.assistant { color: var(--accent-green); }
+.conv-role.tool { color: var(--accent-pink); }
+
+.conv-text {
+  color: var(--text-secondary);
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.conv-tool-use {
+  margin-top: 8px;
+  background: var(--bg-root);
+  border: 1px solid var(--accent-pink)20;
+  border-radius: 6px;
+  padding: 10px 14px;
+}
+.conv-tool-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--accent-pink);
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.conv-tokens-bar {
+  display: flex;
+  gap: 14px;
+  padding: 8px 16px;
+  background: var(--bg-root);
+  font-size: 10px;
+  color: var(--text-dim);
+  border-top: 1px solid var(--border-subtle);
+}
+.conv-tokens-bar span.val { font-weight: 600; }
+
+/* ============================================
+   EMPTY STATE
+   ============================================ */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--text-dim);
+  gap: 12px;
+  text-align: center;
+}
+.empty-state-icon { font-size: 48px; opacity: 0.3; }
+.empty-state-title { font-size: 16px; font-weight: 600; color: var(--text-muted); }
+.empty-state-sub { font-size: 12px; max-width: 400px; line-height: 1.6; }
+.empty-state code {
+  background: var(--bg-card);
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  color: var(--accent-cyan);
+}
+
+/* Hidden panel */
+.panel-hidden { display: none; }
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- ===== HEADER ===== -->
+  <div class="header">
+    <div class="header-top">
+      <div class="header-brand">
+        <div class="header-logo">🔍</div>
+        <div>
+          <div class="header-title">Coding Agent Explorer</div>
+          <div class="header-subtitle">Real-time AI Agent Proxy</div>
+        </div>
+      </div>
+
+      <div class="header-arch">
+        <div class="arch-node agent">
+          <span>🤖</span> Claude Code
+        </div>
+        <div class="arch-arrow">
+          <div class="line-fwd"></div>
+          <div class="line-rev"></div>
+        </div>
+        <div class="arch-node proxy">
+          <span>🔍</span> Proxy
+        </div>
+        <div class="arch-arrow">
+          <div class="line-fwd"></div>
+          <div class="line-rev"></div>
+        </div>
+        <div class="arch-node llm">
+          <span>🧠</span> LLM API
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <div class="conn-status">
+          <span class="conn-dot" id="connDot"></span>
+          <span id="connLabel">Disconnected</span>
+        </div>
+        <button class="btn" id="btnPause" onclick="togglePause()">⏸ Pause</button>
+        <button class="btn" id="btnDemo" onclick="toggleDemo()">Demo</button>
+        <button class="btn danger" onclick="clearLog()">Clear</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== TAB BAR ===== -->
+  <div class="tab-bar">
+    <div class="tab active" id="tabInspector" onclick="switchTab('inspector')">
+      <span class="tab-icon">🔍</span> HTTP Inspector
+    </div>
+    <div class="tab" id="tabConversation" onclick="switchTab('conversation')">
+      <span class="tab-icon">💬</span> Conversation View
+    </div>
+  </div>
+
+  <!-- ===== STATS BAR ===== -->
+  <div class="stats-bar">
+    <span>Requests:<span class="stat-val white" id="statRequests">0</span></span>
+    <span>Input Tokens:<span class="stat-val blue" id="statInput">0</span></span>
+    <span>Output Tokens:<span class="stat-val green" id="statOutput">0</span></span>
+    <span>Cache Read:<span class="stat-val purple" id="statCache">0</span></span>
+    <span>Avg Latency:<span class="stat-val yellow" id="statLatency">—</span></span>
+    <span>Errors:<span class="stat-val red" id="statErrors">0</span></span>
+    <span>Tools Used:<span class="stat-val cyan" id="statTools">0</span></span>
+  </div>
+
+  <!-- ===== FILTER BAR ===== -->
+  <div class="filter-bar">
+    <input class="filter-input" id="filterText" placeholder="Filter by keyword, tool, model..." oninput="applyFilters()">
+    <select class="filter-select" id="filterStatus" onchange="applyFilters()">
+      <option value="all">All Status</option>
+      <option value="ok">200 OK</option>
+      <option value="error">Errors</option>
+      <option value="pending">Pending</option>
+    </select>
+    <select class="filter-select" id="filterStreaming" onchange="applyFilters()">
+      <option value="all">All Types</option>
+      <option value="stream">Streaming</option>
+      <option value="sync">Non-streaming</option>
+    </select>
+  </div>
+
+  <!-- ===== CONTENT ===== -->
+  <div class="content">
+    <!-- HTTP Inspector Panel -->
+    <div id="panelInspector" class="inspector-scroll">
+      <table class="inspector-table">
+        <thead>
+          <tr>
+            <th style="width:28px"></th>
+            <th>Time</th>
+            <th>Phase</th>
+            <th>Model</th>
+            <th>Endpoint</th>
+            <th>Tools</th>
+            <th>Status</th>
+            <th>Latency</th>
+            <th>Tokens (in/out)</th>
+            <th>Stream</th>
+          </tr>
+        </thead>
+        <tbody id="inspectorBody"></tbody>
+      </table>
+      <div class="empty-state" id="emptyInspector">
+        <div class="empty-state-icon">🔍</div>
+        <div class="empty-state-title">No requests captured</div>
+        <div class="empty-state-sub">
+          Connect to the proxy server or enable <strong>Demo</strong> mode to see simulated traffic.<br><br>
+          Set <code>ANTHROPIC_BASE_URL=http://localhost:3012</code> in your agent.
+        </div>
+      </div>
+    </div>
+
+    <!-- Conversation Panel -->
+    <div id="panelConversation" class="conversation-scroll panel-hidden">
+      <div id="conversationBody"></div>
+      <div class="empty-state" id="emptyConversation">
+        <div class="empty-state-icon">💬</div>
+        <div class="empty-state-title">No conversations captured</div>
+        <div class="empty-state-sub">Conversations appear here as requests flow through the proxy.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// STATE
+// ============================================================
+let entries = [];
+let filteredEntries = [];
+let expandedRows = new Set();
+let expandedDetailTabs = {}; // { id: 'request' | 'response' | ... }
+let expandedConvs = new Set();
+let activeTab = 'inspector';
+let ws = null;
+let paused = false;
+let demoMode = false;
+let demoInterval = null;
+
+// ============================================================
+// WEBSOCKET CONNECTION
+// ============================================================
+function connectWS() {
+  try {
+    ws = new WebSocket('ws://localhost:3011');
+    ws.onopen = () => {
+      document.getElementById('connDot').className = 'conn-dot connected';
+      document.getElementById('connLabel').textContent = 'Connected';
+    };
+    ws.onmessage = (e) => {
+      if (paused) return;
+      const msg = JSON.parse(e.data);
+      handleMessage(msg);
+    };
+    ws.onclose = () => {
+      document.getElementById('connDot').className = 'conn-dot';
+      document.getElementById('connLabel').textContent = 'Disconnected';
+      setTimeout(connectWS, 3000);
+    };
+    ws.onerror = () => {};
+  } catch(e) {
+    setTimeout(connectWS, 3000);
+  }
+}
+
+function handleMessage(msg) {
+  switch (msg.type) {
+    case 'history':
+      entries = msg.data || [];
+      break;
+    case 'request_start':
+      entries.unshift(msg.data);
+      if (entries.length > 500) entries.length = 500;
+      break;
+    case 'request_complete':
+    case 'request_error':
+      const idx = entries.findIndex(e => e.id === msg.data.id);
+      if (idx !== -1) entries[idx] = msg.data;
+      else entries.unshift(msg.data);
+      break;
+    case 'sse_event':
+      // Update in-progress entry's SSE events
+      const entry = entries.find(e => e.id === msg.requestId);
+      if (entry) {
+        if (!entry.sseEvents) entry.sseEvents = [];
+        entry.sseEvents.push(msg.event);
+      }
+      break;
+    case 'clear':
+      entries = [];
+      expandedRows.clear();
+      break;
+  }
+  applyFilters();
+  render();
+}
+
+// ============================================================
+// DEMO MODE — generates realistic mock data
+// ============================================================
+const DEMO_MODELS = ['claude-sonnet-4-5-20250514', 'claude-opus-4-5-20250414', 'claude-haiku-4-5-20251001'];
+const DEMO_TOOLS = [
+  { name: 'bash', desc: 'Execute shell commands' },
+  { name: 'str_replace', desc: 'Edit files with string replacement' },
+  { name: 'view', desc: 'Read files and directories' },
+  { name: 'create_file', desc: 'Create new files' },
+  { name: 'web_search', desc: 'Search the web' },
+  { name: 'web_fetch', desc: 'Fetch web page content' },
+];
+const DEMO_TASKS = [
+  'Read the README.md file to understand the project structure',
+  'Run the test suite and check for failures',
+  'Fix the TypeScript compilation error in src/index.ts',
+  'Search for best practices on error handling in Node.js',
+  'Create a new utility function for date formatting',
+  'View the current directory structure',
+  'Install the missing dependencies using npm',
+  'Edit the configuration file to update the port number',
+  'Fetch the API documentation from the official website',
+  'Run the linter and fix any warnings',
+];
+const DEMO_RESPONSES = [
+  'I\'ll read the file to understand the project structure.',
+  'Let me run the tests to check the current state.',
+  'I can see the issue — the type annotation is incorrect. Let me fix it.',
+  'Based on the search results, here\'s the recommended approach...',
+  'I\'ll create the utility function with proper TypeScript types.',
+  'Here\'s the directory structure. I can see several key files...',
+  'Installing dependencies now.',
+  'I\'ll update the configuration. The port should be 3000.',
+  'Let me fetch that documentation.',
+  'Running the linter. I\'ll fix any issues found.',
+];
+
+let demoId = 0;
+
+function generateDemoEntry() {
+  demoId++;
+  const model = DEMO_MODELS[Math.floor(Math.random() * DEMO_MODELS.length)];
+  const numTools = Math.floor(Math.random() * 4);
+  const selectedTools = [];
+  for (let i = 0; i < numTools; i++) {
+    const t = DEMO_TOOLS[Math.floor(Math.random() * DEMO_TOOLS.length)];
+    if (!selectedTools.find(s => s.name === t.name)) selectedTools.push(t);
+  }
+  const taskIdx = Math.floor(Math.random() * DEMO_TASKS.length);
+  const isStreaming = Math.random() > 0.3;
+  const status = Math.random() > 0.92 ? (Math.random() > 0.5 ? 429 : 500) : 200;
+  const inputTokens = Math.floor(Math.random() * 12000) + 200;
+  const outputTokens = status === 200 ? Math.floor(Math.random() * 6000) + 50 : 0;
+  const cacheRead = Math.random() > 0.5 ? Math.floor(Math.random() * 5000) : 0;
+  const cacheCreate = Math.random() > 0.8 ? Math.floor(Math.random() * 2000) : 0;
+  const latency = status === 200 ? Math.floor(Math.random() * 15000) + 200 : Math.floor(Math.random() * 500) + 50;
+
+  const toolUseBlocks = status === 200 ? selectedTools.slice(0, 2).map((t, i) => ({
+    id: `toolu_${Math.random().toString(36).slice(2, 10)}`,
+    name: t.name,
+    input: t.name === 'bash' ? { command: 'npm test', description: 'Run the test suite' }
+      : t.name === 'view' ? { path: '/home/user/project/src', description: 'Check source directory' }
+      : t.name === 'str_replace' ? { path: 'src/index.ts', old_str: 'const x: string', new_str: 'const x: number', description: 'Fix type annotation' }
+      : t.name === 'create_file' ? { path: 'src/utils/date.ts', file_text: 'export function formatDate(d: Date): string { ... }', description: 'Create date utility' }
+      : t.name === 'web_search' ? { query: 'Node.js error handling best practices 2025' }
+      : { url: 'https://docs.anthropic.com/api' },
+  })) : [];
+
+  const sseEvents = isStreaming && status === 200 ? [
+    { event: 'message_start', data: { type: 'message_start', message: { id: `msg_${demoId}`, model, usage: { input_tokens: inputTokens, cache_creation_input_tokens: cacheCreate, cache_read_input_tokens: cacheRead } } }, receivedAt: 0 },
+    { event: 'content_block_start', data: { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }, receivedAt: 50 },
+    ...toolUseBlocks.map((t, i) => ({ event: 'content_block_start', data: { type: 'content_block_start', index: i + 1, content_block: { type: 'tool_use', id: t.id, name: t.name } }, receivedAt: 200 + i * 100 })),
+    { event: 'message_delta', data: { type: 'message_delta', delta: { stop_reason: toolUseBlocks.length > 0 ? 'tool_use' : 'end_turn' }, usage: { output_tokens: outputTokens } }, receivedAt: latency - 50 },
+    { event: 'message_stop', data: { type: 'message_stop' }, receivedAt: latency },
+  ] : [];
+
+  const systemPrompt = 'You are an expert software engineer. Use the available tools to complete tasks. Always explain your reasoning.';
+
+  return {
+    id: demoId,
+    timestamp: new Date().toISOString(),
+    method: 'POST',
+    path: '/v1/messages',
+    url: `${TARGET_API || 'https://api.anthropic.com'}/v1/messages`,
+    headers: {
+      'content-type': 'application/json',
+      'anthropic-version': '2023-06-01',
+      'x-api-key': 'sk-ant-...redacted',
+    },
+    requestBody: {
+      model,
+      max_tokens: 8096,
+      stream: isStreaming,
+      system: systemPrompt,
+      messages: [
+        { role: 'user', content: DEMO_TASKS[taskIdx] },
+      ],
+      tools: selectedTools.map(t => ({
+        name: t.name,
+        description: t.desc,
+        input_schema: { type: 'object', properties: {} },
+      })),
+    },
+    model,
+    isStreaming,
+    tools: selectedTools.map(t => t.name),
+    messageCount: 1,
+    systemPrompt,
+    status,
+    responseHeaders: { 'content-type': isStreaming ? 'text/event-stream' : 'application/json' },
+    responseBody: !isStreaming && status === 200 ? {
+      id: `msg_${Math.random().toString(36).slice(2, 14)}`,
+      type: 'message',
+      role: 'assistant',
+      model,
+      content: [
+        { type: 'text', text: DEMO_RESPONSES[taskIdx] },
+        ...toolUseBlocks.map(t => ({ type: 'tool_use', ...t })),
+      ],
+      stop_reason: toolUseBlocks.length > 0 ? 'tool_use' : 'end_turn',
+      usage: { input_tokens: inputTokens, output_tokens: outputTokens, cache_creation_input_tokens: cacheCreate, cache_read_input_tokens: cacheRead },
+    } : (status !== 200 ? {
+      type: 'error',
+      error: { type: status === 429 ? 'rate_limit_error' : 'internal_server_error', message: status === 429 ? 'Rate limit exceeded. Retry after 30s.' : 'An unexpected error occurred.' },
+    } : null),
+    sseEvents,
+    latencyMs: latency,
+    inputTokens,
+    outputTokens,
+    cacheCreationTokens: cacheCreate || null,
+    cacheReadTokens: cacheRead || null,
+    stopReason: status === 200 ? (toolUseBlocks.length > 0 ? 'tool_use' : 'end_turn') : null,
+    toolUse: toolUseBlocks,
+    error: status !== 200 ? { type: status === 429 ? 'rate_limit_error' : 'internal_server_error' } : null,
+    phase: status === 200 ? 'complete' : 'error',
+  };
+}
+
+function toggleDemo() {
+  demoMode = !demoMode;
+  const btn = document.getElementById('btnDemo');
+  if (demoMode) {
+    btn.classList.add('active');
+    btn.textContent = '● Demo';
+    document.getElementById('connDot').className = 'conn-dot demo';
+    document.getElementById('connLabel').textContent = 'Demo Mode';
+    // Add initial batch
+    for (let i = 0; i < 8; i++) {
+      entries.unshift(generateDemoEntry());
+    }
+    applyFilters();
+    render();
+    demoInterval = setInterval(() => {
+      if (!paused) {
+        entries.unshift(generateDemoEntry());
+        if (entries.length > 500) entries.length = 500;
+        applyFilters();
+        render();
+      }
+    }, 2500 + Math.random() * 3000);
+  } else {
+    btn.classList.remove('active');
+    btn.textContent = 'Demo';
+    if (!ws || ws.readyState !== 1) {
+      document.getElementById('connDot').className = 'conn-dot';
+      document.getElementById('connLabel').textContent = 'Disconnected';
+    }
+    clearInterval(demoInterval);
+  }
+}
+
+// ============================================================
+// FILTERING
+// ============================================================
+function applyFilters() {
+  const text = document.getElementById('filterText').value.toLowerCase();
+  const status = document.getElementById('filterStatus').value;
+  const streaming = document.getElementById('filterStreaming').value;
+
+  filteredEntries = entries.filter(e => {
+    if (status === 'ok' && e.status !== 200) return false;
+    if (status === 'error' && (e.status === 200 || e.phase === 'pending')) return false;
+    if (status === 'pending' && e.phase !== 'pending') return false;
+    if (streaming === 'stream' && !e.isStreaming) return false;
+    if (streaming === 'sync' && e.isStreaming) return false;
+    if (text) {
+      const haystack = JSON.stringify(e).toLowerCase();
+      if (!haystack.includes(text)) return false;
+    }
+    return true;
+  });
+
+  updateStats();
+}
+
+function updateStats() {
+  const total = filteredEntries.length;
+  const totalIn = filteredEntries.reduce((s, e) => s + (e.inputTokens || 0), 0);
+  const totalOut = filteredEntries.reduce((s, e) => s + (e.outputTokens || 0), 0);
+  const totalCache = filteredEntries.reduce((s, e) => s + (e.cacheReadTokens || 0), 0);
+  const completed = filteredEntries.filter(e => e.latencyMs);
+  const avgLat = completed.length ? Math.round(completed.reduce((s, e) => s + e.latencyMs, 0) / completed.length) : 0;
+  const errors = filteredEntries.filter(e => e.status && e.status !== 200).length;
+  const toolCount = filteredEntries.reduce((s, e) => s + (e.toolUse?.length || 0), 0);
+
+  document.getElementById('statRequests').textContent = total;
+  document.getElementById('statInput').textContent = totalIn.toLocaleString();
+  document.getElementById('statOutput').textContent = totalOut.toLocaleString();
+  document.getElementById('statCache').textContent = totalCache.toLocaleString();
+  document.getElementById('statLatency').textContent = avgLat ? formatLatency(avgLat) : '—';
+  document.getElementById('statErrors').textContent = errors;
+  document.getElementById('statTools').textContent = toolCount;
+}
+
+// ============================================================
+// RENDERING
+// ============================================================
+function render() {
+  if (activeTab === 'inspector') renderInspector();
+  else renderConversation();
+}
+
+function formatTime(iso) {
+  const d = new Date(iso);
+  return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + '.' + String(d.getMilliseconds()).padStart(3, '0');
+}
+
+function formatLatency(ms) {
+  if (!ms && ms !== 0) return '—';
+  return ms >= 1000 ? (ms / 1000).toFixed(2) + 's' : ms + 'ms';
+}
+
+function escHtml(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+function statusClass(s) {
+  if (!s) return 'pending';
+  if (s === 200) return 's200';
+  if (s === 429) return 's429';
+  return 's500';
+}
+
+function latencyClass(ms) {
+  if (!ms) return 'fast';
+  if (ms > 8000) return 'slow';
+  if (ms > 3000) return 'medium';
+  return 'fast';
+}
+
+function shortModel(m) {
+  if (!m) return '—';
+  return m.replace('claude-', 'c-').replace(/-\d{8}$/, '');
+}
+
+// ----- HTTP INSPECTOR -----
+function renderInspector() {
+  const body = document.getElementById('inspectorBody');
+  const empty = document.getElementById('emptyInspector');
+
+  if (filteredEntries.length === 0) {
+    body.innerHTML = '';
+    empty.style.display = 'flex';
+    return;
+  }
+  empty.style.display = 'none';
+
+  let html = '';
+  for (const e of filteredEntries) {
+    const isOpen = expandedRows.has(e.id);
+    const errClass = e.phase === 'error' || (e.status && e.status !== 200) ? ' error' : '';
+    const pendClass = e.phase === 'pending' ? ' pending' : '';
+    const expClass = isOpen ? ' expanded' : '';
+
+    html += `<tr class="${errClass}${pendClass}${expClass}" onclick="toggleRow(${e.id})">`;
+    html += `<td><span class="expand-arrow${isOpen ? ' open' : ''}">▶</span></td>`;
+    html += `<td style="color:var(--text-muted);font-size:11px">${formatTime(e.timestamp)}</td>`;
+    html += `<td><span class="badge badge-status ${statusClass(e.status)}">${e.phase === 'pending' ? '...' : (e.phase === 'streaming' ? '⟳' : e.status)}</span></td>`;
+    html += `<td><span class="badge badge-model">${shortModel(e.model)}</span></td>`;
+    html += `<td style="font-size:11px;color:var(--text-muted)"><span style="color:var(--accent-green);opacity:0.6;font-weight:600;margin-right:4px">${e.method}</span>${e.path}</td>`;
+
+    // Tools column
+    const toolNames = e.toolUse?.length ? e.toolUse.map(t => t.name) : (e.tools?.length ? e.tools : []);
+    if (toolNames.length > 0) {
+      html += `<td>${toolNames.map(t => `<span class="badge badge-tool">${escHtml(t)}</span>`).join(' ')}</td>`;
+    } else {
+      html += `<td style="color:var(--text-dim);font-size:11px">—</td>`;
+    }
+
+    html += `<td><span class="badge badge-status ${statusClass(e.status)}">${e.status || '—'}</span></td>`;
+    html += `<td><span class="latency ${latencyClass(e.latencyMs)}">${formatLatency(e.latencyMs)}</span></td>`;
+
+    // Tokens
+    html += `<td class="tokens">`;
+    html += `<span class="inp">${(e.inputTokens || 0).toLocaleString()}</span>`;
+    html += `<span class="sep">/</span>`;
+    html += `<span class="out">${(e.outputTokens || 0).toLocaleString()}</span>`;
+    if (e.cacheReadTokens) html += ` <span class="cache">(${e.cacheReadTokens.toLocaleString()} cached)</span>`;
+    html += `</td>`;
+
+    // Streaming
+    if (e.isStreaming) {
+      if (e.phase === 'streaming') {
+        html += `<td><span class="streaming-indicator"><span class="dot"></span> SSE</span></td>`;
+      } else {
+        html += `<td style="color:var(--accent-cyan);font-size:11px">SSE ✓</td>`;
+      }
+    } else {
+      html += `<td style="color:var(--text-dim);font-size:11px">sync</td>`;
+    }
+
+    html += `</tr>`;
+
+    // Expanded detail row
+    if (isOpen) {
+      const tab = expandedDetailTabs[e.id] || 'request';
+      html += `<tr class="detail-row"><td colspan="10"><div class="detail-panel">`;
+      html += `<div class="detail-tabs">`;
+      ['request', 'response', 'tools', 'sse', 'meta'].forEach(t => {
+        const label = t === 'sse' ? `SSE (${e.sseEvents?.length || 0})` : t === 'tools' ? `Tools (${e.toolUse?.length || 0})` : t;
+        html += `<div class="detail-tab${tab === t ? ' active' : ''}" onclick="event.stopPropagation();setDetailTab(${e.id},'${t}')">${label}</div>`;
+      });
+      html += `</div>`;
+
+      if (tab === 'request') {
+        html += `<div class="json-block">${escHtml(JSON.stringify(e.requestBody, null, 2))}</div>`;
+      } else if (tab === 'response') {
+        const data = e.responseBody || (e.sseEvents?.length ? '(Streaming — see SSE tab for events)' : '(pending...)');
+        html += `<div class="json-block">${escHtml(typeof data === 'string' ? data : JSON.stringify(data, null, 2))}</div>`;
+      } else if (tab === 'tools') {
+        if (e.toolUse?.length) {
+          e.toolUse.forEach(t => {
+            html += `<div class="tool-use-block">`;
+            html += `<div class="tool-use-header"><span class="tool-use-name">⚡ ${escHtml(t.name)}</span><span class="tool-use-id">${escHtml(t.id || '')}</span></div>`;
+            html += `<div class="json-block">${escHtml(JSON.stringify(t.input, null, 2))}</div>`;
+            html += `</div>`;
+          });
+        } else {
+          html += `<div style="color:var(--text-dim);padding:20px;text-align:center">No tool use in this request</div>`;
+        }
+        // Also show tools declared in request
+        if (e.requestBody?.tools?.length) {
+          html += `<div style="margin-top:14px"><div style="color:var(--text-muted);font-size:10px;text-transform:uppercase;letter-spacing:0.1em;margin-bottom:8px;font-weight:600">Available Tools (declared in request)</div>`;
+          html += `<div class="json-block">${escHtml(JSON.stringify(e.requestBody.tools, null, 2))}</div></div>`;
+        }
+      } else if (tab === 'sse') {
+        if (e.sseEvents?.length) {
+          html += `<div class="sse-timeline">`;
+          e.sseEvents.forEach(evt => {
+            const evtType = evt.event || 'data';
+            const dataStr = typeof evt.data === 'object' ? JSON.stringify(evt.data) : String(evt.data || '');
+            const preview = dataStr.length > 120 ? dataStr.slice(0, 120) + '...' : dataStr;
+            html += `<div class="sse-event">`;
+            html += `<span class="sse-event-type">${escHtml(evtType)}</span>`;
+            html += `<span class="sse-event-data">${escHtml(preview)}</span>`;
+            html += `<span class="sse-event-time">+${evt.receivedAt || 0}ms</span>`;
+            html += `</div>`;
+          });
+          html += `</div>`;
+        } else {
+          html += `<div style="color:var(--text-dim);padding:20px;text-align:center">${e.isStreaming ? 'SSE events will appear here during streaming' : 'Non-streaming request — no SSE events'}</div>`;
+        }
+      } else if (tab === 'meta') {
+        html += `<div class="meta-grid">`;
+        // Timing
+        html += `<div class="meta-card"><div class="meta-card-label">Timing</div>`;
+        html += `<div class="meta-card-row"><span>Latency</span><span class="val">${formatLatency(e.latencyMs)}</span></div>`;
+        html += `<div class="meta-card-row"><span>Streaming</span><span class="val ${e.isStreaming ? 'cyan' : ''}">${e.isStreaming ? 'yes' : 'no'}</span></div>`;
+        html += `<div class="meta-card-row"><span>Phase</span><span class="val">${e.phase}</span></div>`;
+        html += `<div class="meta-card-row"><span>Stop Reason</span><span class="val ${e.stopReason === 'tool_use' ? 'purple' : ''}">${e.stopReason || '—'}</span></div>`;
+        html += `</div>`;
+        // Tokens
+        html += `<div class="meta-card"><div class="meta-card-label">Token Usage</div>`;
+        html += `<div class="meta-card-row"><span>Input</span><span class="val blue">${(e.inputTokens || 0).toLocaleString()}</span></div>`;
+        html += `<div class="meta-card-row"><span>Output</span><span class="val green">${(e.outputTokens || 0).toLocaleString()}</span></div>`;
+        html += `<div class="meta-card-row"><span>Cache Created</span><span class="val purple">${(e.cacheCreationTokens || 0).toLocaleString()}</span></div>`;
+        html += `<div class="meta-card-row"><span>Cache Read</span><span class="val purple">${(e.cacheReadTokens || 0).toLocaleString()}</span></div>`;
+        html += `<div class="meta-card-row"><span>Total</span><span class="val">${((e.inputTokens || 0) + (e.outputTokens || 0)).toLocaleString()}</span></div>`;
+        html += `</div>`;
+        // Identity
+        html += `<div class="meta-card"><div class="meta-card-label">Request Info</div>`;
+        html += `<div class="meta-card-row"><span>ID</span><span class="val">#${e.id}</span></div>`;
+        html += `<div class="meta-card-row"><span>Model</span><span class="val yellow">${e.model || '—'}</span></div>`;
+        html += `<div class="meta-card-row"><span>Messages</span><span class="val">${e.messageCount || '—'}</span></div>`;
+        html += `<div class="meta-card-row"><span>Tools Declared</span><span class="val">${e.tools?.length || 0}</span></div>`;
+        html += `<div class="meta-card-row"><span>Tools Used</span><span class="val cyan">${e.toolUse?.length || 0}</span></div>`;
+        html += `</div>`;
+        // Headers
+        html += `<div class="meta-card" style="grid-column:span 2"><div class="meta-card-label">Request Headers</div>`;
+        html += `<div class="json-block" style="max-height:150px">${escHtml(JSON.stringify(e.headers || {}, null, 2))}</div>`;
+        html += `</div>`;
+        // Error
+        if (e.error) {
+          html += `<div class="meta-card"><div class="meta-card-label" style="color:var(--accent-red)">Error</div>`;
+          html += `<div class="json-block">${escHtml(JSON.stringify(e.error, null, 2))}</div>`;
+          html += `</div>`;
+        }
+        html += `</div>`;
+      }
+
+      html += `</div></td></tr>`;
+    }
+  }
+  body.innerHTML = html;
+}
+
+// ----- CONVERSATION VIEW -----
+function renderConversation() {
+  const container = document.getElementById('conversationBody');
+  const empty = document.getElementById('emptyConversation');
+
+  if (filteredEntries.length === 0) {
+    container.innerHTML = '';
+    empty.style.display = 'flex';
+    return;
+  }
+  empty.style.display = 'none';
+
+  let html = '';
+  for (const e of filteredEntries) {
+    if (!e.requestBody) continue;
+    const isOpen = expandedConvs.has(e.id);
+
+    html += `<div class="conv-entry">`;
+    html += `<div class="conv-header" onclick="toggleConv(${e.id})">`;
+    html += `<div class="conv-header-left">`;
+    html += `<span class="expand-arrow${isOpen ? ' open' : ''}">▶</span>`;
+    html += `<span class="conv-id">#${e.id}</span>`;
+    html += `<span class="conv-model">${shortModel(e.model)}</span>`;
+    html += `<span class="badge badge-status ${statusClass(e.status)}" style="font-size:10px">${e.status || '...'}</span>`;
+    if (e.toolUse?.length) {
+      e.toolUse.forEach(t => {
+        html += ` <span class="badge badge-tool" style="font-size:10px">${escHtml(t.name)}</span>`;
+      });
+    }
+    if (e.phase === 'streaming') {
+      html += ` <span class="streaming-indicator"><span class="dot"></span> streaming</span>`;
+    }
+    html += `</div>`;
+    html += `<div class="conv-header-right">`;
+    html += `<span>${formatTime(e.timestamp)}</span>`;
+    html += `<span class="latency ${latencyClass(e.latencyMs)}">${formatLatency(e.latencyMs)}</span>`;
+    html += `</div>`;
+    html += `</div>`;
+
+    if (isOpen) {
+      html += `<div class="conv-body">`;
+
+      // System prompt
+      if (e.systemPrompt || e.requestBody?.system) {
+        const sys = e.systemPrompt || (typeof e.requestBody.system === 'string' ? e.requestBody.system : JSON.stringify(e.requestBody.system));
+        html += `<div class="conv-message"><div class="conv-role system">⚙ System</div>`;
+        html += `<div class="conv-text">${escHtml(sys)}</div></div>`;
+      }
+
+      // Messages from request
+      if (e.requestBody?.messages) {
+        e.requestBody.messages.forEach(msg => {
+          html += `<div class="conv-message">`;
+          const roleIcon = msg.role === 'user' ? '👤' : msg.role === 'assistant' ? '🤖' : '🔧';
+          html += `<div class="conv-role ${msg.role}">${roleIcon} ${msg.role}</div>`;
+          const content = typeof msg.content === 'string' ? msg.content : JSON.stringify(msg.content, null, 2);
+          html += `<div class="conv-text">${escHtml(content)}</div>`;
+          html += `</div>`;
+        });
+      }
+
+      // Response
+      if (e.responseBody && e.responseBody.content) {
+        html += `<div class="conv-message"><div class="conv-role assistant">🤖 Assistant (response)</div>`;
+        e.responseBody.content.forEach(block => {
+          if (block.type === 'text') {
+            html += `<div class="conv-text">${escHtml(block.text)}</div>`;
+          } else if (block.type === 'tool_use') {
+            html += `<div class="conv-tool-use">`;
+            html += `<div class="conv-tool-label">⚡ Tool Use: ${escHtml(block.name)}</div>`;
+            html += `<div class="json-block" style="max-height:150px">${escHtml(JSON.stringify(block.input, null, 2))}</div>`;
+            html += `</div>`;
+          }
+        });
+        html += `</div>`;
+      } else if (e.error) {
+        html += `<div class="conv-message"><div class="conv-role" style="color:var(--accent-red)">❌ Error</div>`;
+        html += `<div class="conv-text" style="color:var(--accent-red)">${escHtml(JSON.stringify(e.error, null, 2))}</div></div>`;
+      }
+
+      // Token usage bar
+      html += `<div class="conv-tokens-bar">`;
+      html += `<span>Input: <span class="val" style="color:var(--accent-blue)">${(e.inputTokens || 0).toLocaleString()}</span></span>`;
+      html += `<span>Output: <span class="val" style="color:var(--accent-green)">${(e.outputTokens || 0).toLocaleString()}</span></span>`;
+      if (e.cacheReadTokens) html += `<span>Cache: <span class="val" style="color:var(--accent-purple)">${e.cacheReadTokens.toLocaleString()}</span></span>`;
+      html += `<span>Stop: <span class="val" style="color:${e.stopReason === 'tool_use' ? 'var(--accent-pink)' : 'var(--text-muted)'}">${e.stopReason || '—'}</span></span>`;
+      html += `</div>`;
+
+      html += `</div>`; // conv-body
+    }
+
+    html += `</div>`; // conv-entry
+  }
+  container.innerHTML = html;
+}
+
+// ============================================================
+// INTERACTIONS
+// ============================================================
+function switchTab(tab) {
+  activeTab = tab;
+  document.getElementById('tabInspector').className = tab === 'inspector' ? 'tab active' : 'tab';
+  document.getElementById('tabConversation').className = tab === 'conversation' ? 'tab active' : 'tab';
+  document.getElementById('panelInspector').className = tab === 'inspector' ? 'inspector-scroll' : 'inspector-scroll panel-hidden';
+  document.getElementById('panelConversation').className = tab === 'conversation' ? 'conversation-scroll' : 'conversation-scroll panel-hidden';
+  render();
+}
+
+function toggleRow(id) {
+  if (expandedRows.has(id)) expandedRows.delete(id);
+  else expandedRows.add(id);
+  render();
+}
+
+function toggleConv(id) {
+  if (expandedConvs.has(id)) expandedConvs.delete(id);
+  else expandedConvs.add(id);
+  render();
+}
+
+function setDetailTab(id, tab) {
+  expandedDetailTabs[id] = tab;
+  render();
+}
+
+function togglePause() {
+  paused = !paused;
+  const btn = document.getElementById('btnPause');
+  btn.textContent = paused ? '▶ Resume' : '⏸ Pause';
+  if (paused) btn.classList.add('active');
+  else btn.classList.remove('active');
+}
+
+function clearLog() {
+  entries = [];
+  filteredEntries = [];
+  expandedRows.clear();
+  expandedConvs.clear();
+  expandedDetailTabs = {};
+  applyFilters();
+  render();
+  // Also clear server-side if connected
+  fetch('http://localhost:3011/api/clear', { method: 'POST' }).catch(() => {});
+}
+
+// ============================================================
+// INIT
+// ============================================================
+connectWS();
+applyFilters();
+render();
+</script>
+</body>
+</html>
